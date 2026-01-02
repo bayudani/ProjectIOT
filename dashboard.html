@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FloodGuard Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+        .water-tank {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1rem;
+            transform: translate3d(0, 0, 0);
+        }
+        .wave {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            width: 200%;
+            height: 200%;
+            margin-left: -100%;
+            margin-top: -120%;
+            border-radius: 40%;
+            animation: drift 6s infinite linear;
+            transition: top 1s ease-in-out;
+            opacity: 0.6;
+            z-index: 10;
+        }
+        .wave.one { background: #3b82f6; opacity: 0.8; animation-duration: 5s; }
+        .wave.two { background: #60a5fa; opacity: 0.4; animation-duration: 7s; }
+        
+        @keyframes drift {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .blink-hazard { animation: blinker 0.8s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <nav class="w-full bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-water text-blue-400 text-2xl"></i>
+                <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-cyan-300">
+                    FloodGuard <span class="text-xs text-slate-400 font-normal">IoT Monitor</span>
+                </h1>
+            </div>
+            
+            <div class="flex gap-2 w-full md:w-auto">
+                <div class="relative w-full md:w-64">
+                    <span class="absolute inset-y-0 left-0 pl-2 flex items-center text-slate-500 text-xs">
+                        <i class="fas fa-link"></i>
+                    </span>
+                    <input type="text" id="apiUrlInput" 
+                        placeholder="Link API..." 
+                        class="w-full pl-8 pr-2 py-2 bg-slate-900 border border-slate-600 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 outline-none transition"
+                        value="http://localhost:3000">
+                </div>
+                <button onclick="saveApiUrl()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow-lg shadow-blue-500/30">
+                    CONNECT
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow p-4 md:p-8 flex flex-col items-center">
+        <div class="max-w-md w-full grid gap-6">
+
+            <!-- Card Visualisasi Air -->
+            <div class="bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 overflow-hidden relative">
+                <div class="p-4 flex justify-between items-center border-b border-slate-700 z-20 relative bg-slate-800/80 backdrop-blur">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Live Status</span>
+                    <div id="connectionStatus" class="flex items-center gap-2 px-2 py-1 rounded-full bg-red-500/10 border border-red-500/20">
+                        <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+                        <span class="text-[10px] text-red-400 font-bold">DISCONNECTED</span>
+                    </div>
+                </div>
+
+                <div class="h-80 w-full bg-slate-900 relative water-tank flex flex-col justify-center items-center">
+                    <div class="absolute w-full border-t border-dashed border-red-500/50 top-[15%] z-0 text-[10px] text-red-500 pl-2 pt-1">Danger Zone (3cm)</div>
+                    <div class="absolute w-full border-t border-dashed border-yellow-500/50 top-[25%] z-0 text-[10px] text-yellow-500 pl-2 pt-1">Warning Zone (5cm)</div>
+
+                    <div id="wave1" class="wave one" style="top: 100%"></div>
+                    <div id="wave2" class="wave two" style="top: 100%"></div>
+
+                    <div class="z-20 text-center drop-shadow-lg pointer-events-none mix-blend-difference">
+                        <h2 class="text-6xl font-extrabold text-white tracking-tighter" id="levelValue">--</h2>
+                        <p class="text-lg text-slate-300 font-medium">Centimeter</p>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-slate-800 z-20 relative">
+                    <div id="statusBox" class="bg-slate-700/50 p-4 rounded-xl border border-slate-600 flex items-center justify-between transition-all duration-500">
+                        <div>
+                            <p class="text-xs text-slate-400 mb-1">Kondisi Air</p>
+                            <h3 id="statusText" class="text-2xl font-bold text-slate-200">UNKNOWN</h3>
+                        </div>
+                        <div id="statusIconBg" class="w-12 h-12 rounded-full bg-slate-600 flex items-center justify-center text-xl text-slate-300 transition-colors duration-500">
+                            <i id="statusIcon" class="fas fa-question"></i>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex justify-between text-xs text-slate-500 font-mono">
+                        <span>Last Update: <span id="lastUpdate" class="text-slate-300">--:--:--</span></span>
+                        <span>Device: <span id="deviceId" class="text-slate-300">--</span></span>
+                    </div>
+                    
+                    <!-- Debug Info (Akan muncul kalau ada error) -->
+                    <div id="debugInfo" class="mt-2 text-[10px] text-red-400 font-mono hidden break-all bg-black/30 p-2 rounded"></div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="text-center p-4 text-slate-600 text-xs">
+        <p>&copy; 2025 FloodGuard System. Powered by Caffeine.</p>
+    </footer>
+
+    <script>
+        // Default URL
+        let BASE_URL = localStorage.getItem('api_url') || 'http://localhost:3001';
+        const POLL_INTERVAL = 2000;
+        let pollTimer = null;
+
+        document.getElementById('apiUrlInput').value = BASE_URL;
+
+        function saveApiUrl() {
+            const input = document.getElementById('apiUrlInput').value;
+            BASE_URL = input.replace(/\/$/, ""); 
+            localStorage.setItem('api_url', BASE_URL);
+            alert(`🔗 URL tersimpan: ${BASE_URL}`);
+            restartPolling();
+        }
+
+        async function fetchWaterData() {
+            const statusBadge = document.getElementById('connectionStatus');
+            const debugEl = document.getElementById('debugInfo');
+            
+            try {
+                // Fetch dengan header anti-ngrok warning
+                const response = await fetch(`${BASE_URL}/api/water-latest`, {
+                    headers: {
+                        "ngrok-skip-browser-warning": "true",
+                        "Content-Type": "application/json"
+                    }
+                });
+                
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                
+                const result = await response.json();
+                console.log("📥 Data Diterima:", result); 
+
+                // --- SMART PARSING LOGIC ---
+                let realData = null;
+
+                if (result.level !== undefined) {
+                    // Kasus 1: Datanya langsung (ex: { level: 10, status: "AMAN" })
+                    realData = result;
+                } else if (result.data && result.data.level !== undefined) {
+                    // Kasus 2: Dibungkus 'data' (ex: { success: true, data: { level: 10... } })
+                    realData = result.data;
+                } else if (Array.isArray(result) && result.length > 0) {
+                     // Kasus 3: Array (ex: [{ level: 10... }])
+                    realData = result[0];
+                }
+
+                if (realData) {
+                    updateUI(realData);
+                    statusBadge.className = "flex items-center gap-2 px-2 py-1 rounded-full bg-green-500/10 border border-green-500/20";
+                    statusBadge.innerHTML = `<div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div><span class="text-[10px] text-green-400 font-bold">ONLINE</span>`;
+                    debugEl.classList.add('hidden');
+                } else {
+                    console.warn("⚠️ Struktur JSON aneh, gak nemu key 'level'");
+                    debugEl.innerText = "Format Data Salah: Cek Console";
+                    debugEl.classList.remove('hidden');
+                }
+
+            } catch (error) {
+                console.error("❌ Error Fetch:", error);
+                statusBadge.className = "flex items-center gap-2 px-2 py-1 rounded-full bg-red-500/10 border border-red-500/20";
+                statusBadge.innerHTML = `<div class="w-2 h-2 rounded-full bg-red-500"></div><span class="text-[10px] text-red-400 font-bold">ERROR</span>`;
+                
+                debugEl.innerText = error.message;
+                debugEl.classList.remove('hidden');
+            }
+        }
+
+        function updateUI(data) {
+            const level = parseFloat(data.level) || 0;
+            const status = data.status || "UNKNOWN";
+            const deviceId = data.deviceId || "ESP32";
+            const createdAt = data.createdAt || new Date().toISOString();
+
+            document.getElementById('levelValue').innerText = level;
+            document.getElementById('deviceId').innerText = deviceId;
+            document.getElementById('lastUpdate').innerText = new Date(createdAt).toLocaleTimeString();
+
+            // Logika Visual Air (0-20cm)
+            const maxSensorHeight = 20; 
+            let waterPercent = 100 - ((level / maxSensorHeight) * 100);
+            if (waterPercent < 0) waterPercent = 0;
+            if (waterPercent > 110) waterPercent = 110;
+
+            const topPos = 100 - waterPercent;
+            document.getElementById('wave1').style.top = `${topPos}%`;
+            document.getElementById('wave2').style.top = `${topPos}%`;
+
+            // Update Warna Status
+            const statusBox = document.getElementById('statusBox');
+            const statusText = document.getElementById('statusText');
+            const statusIconBg = document.getElementById('statusIconBg');
+            const statusIcon = document.getElementById('statusIcon');
+            const levelValue = document.getElementById('levelValue');
+
+            statusBox.className = "p-4 rounded-xl border flex items-center justify-between transition-all duration-500";
+            levelValue.parentElement.className = "z-20 text-center drop-shadow-lg pointer-events-none mix-blend-difference";
+
+            const safeStatus = status.toUpperCase();
+
+            if (safeStatus.includes('BANJIR')) {
+                statusBox.classList.add('bg-red-500/20', 'border-red-500/50');
+                statusText.innerText = "BAHAYA BANJIR!";
+                statusText.className = "text-2xl font-bold text-red-500 blink-hazard";
+                statusIconBg.classList.add('bg-red-500', 'text-white');
+                statusIconBg.classList.remove('bg-slate-600', 'bg-yellow-500', 'bg-green-500');
+                statusIcon.className = "fas fa-exclamation-triangle";
+                document.getElementById('wave1').style.background = "#ef4444"; 
+            } else if (safeStatus.includes('WASPADA')) {
+                statusBox.classList.add('bg-yellow-500/20', 'border-yellow-500/50');
+                statusText.innerText = "SIAGA / WASPADA";
+                statusText.className = "text-2xl font-bold text-yellow-500";
+                statusIconBg.classList.add('bg-yellow-500', 'text-slate-900');
+                statusIconBg.classList.remove('bg-slate-600', 'bg-red-500', 'bg-green-500');
+                statusIcon.className = "fas fa-bell";
+                document.getElementById('wave1').style.background = "#eab308";
+            } else {
+                statusBox.classList.add('bg-green-500/20', 'border-green-500/50');
+                statusText.innerText = "AMAN TERKENDALI";
+                statusText.className = "text-2xl font-bold text-green-400";
+                statusIconBg.classList.add('bg-green-500', 'text-white');
+                statusIconBg.classList.remove('bg-slate-600', 'bg-red-500', 'bg-yellow-500');
+                statusIcon.className = "fas fa-check";
+                document.getElementById('wave1').style.background = "#3b82f6";
+            }
+        }
+
+        function restartPolling() {
+            if (pollTimer) clearInterval(pollTimer);
+            fetchWaterData(); 
+            pollTimer = setInterval(fetchWaterData, POLL_INTERVAL);
+        }
+
+        restartPolling();
+    </script>
+</body>
+</html>

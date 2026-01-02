@@ -1,0 +1,8 @@
+-- CreateTable
+CREATE TABLE "WaterLog" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "level" REAL NOT NULL,
+    "status" TEXT NOT NULL,
+    "deviceId" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,0 +1,18 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 2. Config Database
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 3. Model Data
+model WaterLog {
+  id        Int      @id @default(autoincrement())
+  level     Float    
+  status    String   
+  deviceId  String   
+  createdAt DateTime @default(now()) 
+}
